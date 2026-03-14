@@ -1,103 +1,92 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../services/api";
+import API from "../services/api";
 import "../styles/login.css";
 
-function Login() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-
-  // 🔤 Continuous typing effect
-  const text = "OpsMind AI";
-  const [typedText, setTypedText] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
-
+export default function Login() {
   const navigate = useNavigate();
 
-  // 🔐 Already logged-in safety
+  const [form, setForm] = useState({
+    email: "",
+    password: ""
+  });
+
+  const [loading, setLoading] = useState(false);
+
+  // Typing Effect
+  const fullText = "Welcome to OpsMind AI";
+  const [displayText, setDisplayText] = useState("");
+
   useEffect(() => {
-    if (localStorage.getItem("token")) {
-      navigate("/home");
-    }
-  }, [navigate]);
+    let index = 0;
 
-  // ✨ Continuous typing logic
-  useEffect(() => {
-    const speed = isDeleting ? 80 : 140;
-
-    const timer = setTimeout(() => {
-      if (!isDeleting) {
-        // typing
-        setTypedText(text.slice(0, typedText.length + 1));
-
-        if (typedText.length + 1 === text.length) {
-          setTimeout(() => setIsDeleting(true), 1000); // pause after typing
-        }
+    const interval = setInterval(() => {
+      if (index < fullText.length) {
+        setDisplayText(fullText.slice(0, index + 1));
+        index++;
       } else {
-        // deleting
-        setTypedText(text.slice(0, typedText.length - 1));
-
-        if (typedText.length === 0) {
-          setIsDeleting(false);
-        }
+        clearInterval(interval);
       }
-    }, speed);
+    }, 60);
 
-    return () => clearTimeout(timer);
-  }, [typedText, isDeleting, text]);
+    return () => clearInterval(interval);
+  }, []);
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setError("");
+  const handleLogin = async () => {
+    if (!form.email || !form.password) {
+      alert("Enter email and password");
+      return;
+    }
+
+    setLoading(true);
 
     try {
-      const res = await api.post("/auth/login", {
-        email,
-        password
-      });
+      const res = await API.post("/auth/login", form);
 
       localStorage.setItem("token", res.data.token);
-      localStorage.setItem("role", res.data.role);
+      localStorage.setItem("name", res.data.user.name);
+      localStorage.setItem("role", res.data.user.role);
 
+      // ✅ Correct Redirect
       navigate("/home");
-    } catch (err) {
-      setError("Invalid email or password");
+
+    } catch (error) {
+      alert(error.response?.data?.message || "Login Failed");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="login-container">
       <div className="login-card">
-        {/* 🌈 Continuous Typing Title */}
-        <h2 className="typing-title">{typedText}|</h2>
+        <h2 className="typing-title">{displayText}</h2>
+        <p style={{ opacity: 0.8, marginBottom: "20px" }}>
+          Enterprise Knowledge Assistant
+        </p>
 
-        <p>Context-Aware Corporate Knowledge Assistant</p>
+        <input
+          type="email"
+          placeholder="Email"
+          value={form.email}
+          onChange={(e) =>
+            setForm({ ...form, email: e.target.value })
+          }
+        />
 
-        <form onSubmit={handleLogin}>
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+        <input
+          type="password"
+          placeholder="Password"
+          value={form.password}
+          onChange={(e) =>
+            setForm({ ...form, password: e.target.value })
+          }
+        />
 
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-
-          <button type="submit">Login</button>
-        </form>
-
-        {error && <p className="error">{error}</p>}
+        <button onClick={handleLogin} disabled={loading}>
+          {loading ? "Signing In..." : "Login"}
+        </button>
       </div>
     </div>
   );
 }
-
-export default Login;

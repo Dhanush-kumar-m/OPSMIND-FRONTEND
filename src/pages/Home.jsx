@@ -3,8 +3,11 @@ import api from "../services/api";
 import Navbar from "../components/Navbar";
 import CitationCard from "../components/CitationCard";
 import "../styles/home.css";
+import { useNavigate } from "react-router-dom";
 
 function Home() {
+  const navigate = useNavigate();
+
   const role = localStorage.getItem("role");
   const token = localStorage.getItem("token");
 
@@ -18,7 +21,14 @@ function Home() {
   const [loadingAsk, setLoadingAsk] = useState(false);
   const [loadingUpload, setLoadingUpload] = useState(false);
 
-  // 🧠 Typing / streaming effect
+  // 🔐 Auto logout if token missing
+  useEffect(() => {
+    if (!token) {
+      navigate("/login");
+    }
+  }, [token, navigate]);
+
+  // 🧠 Typing animation
   useEffect(() => {
     if (!answer) return;
 
@@ -40,7 +50,9 @@ function Home() {
     return () => clearInterval(interval);
   }, [answer]);
 
-  // ✅ Admin upload
+  // ===========================
+  // ✅ ADMIN UPLOAD
+  // ===========================
   const handleUpload = async () => {
     if (!file || loadingUpload) return;
 
@@ -56,15 +68,27 @@ function Home() {
           "Content-Type": "multipart/form-data"
         }
       });
-      alert("PDF uploaded successfully");
+
+      alert("PDF uploaded successfully ✅");
+      setFile(null);
+
+    } catch (error) {
+      if (error.response?.status === 401) {
+        localStorage.clear();
+        navigate("/login");
+      } else {
+        alert("Upload failed ❌");
+      }
     } finally {
       setLoadingUpload(false);
     }
   };
 
-  // ✅ User query
+  // ===========================
+  // ✅ ASK QUESTION
+  // ===========================
   const handleAsk = async () => {
-    if (!question || loadingAsk) return;
+    if (!question.trim() || loadingAsk) return;
 
     setLoadingAsk(true);
     setAnswer("");
@@ -73,7 +97,7 @@ function Home() {
 
     try {
       const res = await api.post(
-        "/query",
+        "/chat",
         { question },
         {
           headers: {
@@ -84,6 +108,14 @@ function Home() {
 
       setAnswer(res.data.answer);
       setSources(res.data.sources || []);
+
+    } catch (error) {
+      if (error.response?.status === 401) {
+        localStorage.clear();
+        navigate("/login");
+      } else {
+        alert("Something went wrong ❌");
+      }
     } finally {
       setLoadingAsk(false);
     }
@@ -97,6 +129,7 @@ function Home() {
         <h2>OpsMind AI – Knowledge Workspace</h2>
 
         <div className="workspace">
+
           {/* 🔐 ADMIN ONLY */}
           {role === "admin" ? (
             <div className="card">
@@ -120,7 +153,7 @@ function Home() {
             </div>
           )}
 
-          {/* 👤 USER */}
+          {/* 👤 USER QUERY */}
           <div className="card">
             <h3>Ask Your Documents</h3>
             <p>Query uploaded SOPs and internal knowledge.</p>
